@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rô Confeitaria · Caderno de Receitas</title>
+<style>
+:root{--bg:#fff8f5;--card:#fff;--ink:#3a2a2a;--mut:#8a7473;--brand:#c2476b;--brand-ink:#fff;--line:#f0dcd8;--ok:#2f7d5b;--warn:#b4531a;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1f1618;--card:#2a1e21;--ink:#f6e9e6;--mut:#b59c99;--brand:#e57896;--brand-ink:#2a1218;--line:#43302f;--ok:#6cc79c;--warn:#f0a066;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1f1618;--card:#2a1e21;--ink:#f6e9e6;--mut:#b59c99;--brand:#e57896;--brand-ink:#2a1218;--line:#43302f;--ok:#6cc79c;--warn:#f0a066;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:14px 14px 80px}
+h1{font:700 22px Georgia,serif;margin:6px 0 2px;color:var(--brand)}
+.sub{color:var(--mut);font-size:13px;margin-bottom:12px}
+.tabs{display:flex;gap:8px;margin:10px 0 14px}
+.tab{flex:1;padding:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;font:600 15px inherit;cursor:pointer}
+.tab.on{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+label{display:block;font-size:12px;color:var(--mut);margin:8px 0 3px}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
+textarea{min-height:90px;resize:vertical}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--brand);color:var(--brand-ink);border:0;border-radius:12px;padding:11px 16px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--brand);border:1px solid var(--brand)}
+.btn.sm{padding:6px 10px;font-size:13px;border-radius:9px}
+.btn.del{background:transparent;color:var(--warn);border:1px solid var(--warn)}
+.btn.del.armed{background:var(--warn);color:var(--bg)}
+.price{font-weight:700;color:var(--ok)}
+.mut{color:var(--mut);font-size:13px}
+.item{display:grid;grid-template-columns:1fr 78px 72px auto;gap:6px;align-items:center;margin-bottom:6px}
+.item .lc{grid-column:1/-1;font-size:12px;color:var(--mut);margin:-2px 0 6px}
+.tot{background:var(--bg);border:1px dashed var(--brand);border-radius:12px;padding:10px;margin-top:10px}
+.tot div{display:flex;justify-content:space-between;padding:2px 0}
+.tot .big{font-weight:700;font-size:18px;color:var(--ok)}
+.warn{color:var(--warn);font-size:12px}
+.empty{text-align:center;color:var(--mut);padding:26px 10px}
+.status{position:fixed;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));background:var(--card);border:1px solid var(--line);border-radius:20px;padding:5px 12px;font-size:12px;color:var(--mut)}
+.pre{white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🧁 Rô Confeitaria</h1>
+  <div class="sub">Caderno de receitas com cálculo de custo <button class="btn ghost sm" id="logout" style="display:none;margin-left:6px" onclick="doLogout()">Sair</button></div>
+  <div class="tabs">
+    <button class="tab" id="t-recs" onclick="go('recs')">Receitas</button>
+    <button class="tab" id="t-ings" onclick="go('ings')">Insumos</button>
+  </div>
+  <div id="app"></div>
+</div>
+<div id="login" style="display:none;position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;padding:calc(30px + env(safe-area-inset-top,0px)) 16px 30px">
+  <div style="max-width:380px;margin:0 auto">
+    <h1>🧁 Rô Confeitaria</h1><div class="sub">Entre para acessar suas receitas em qualquer aparelho</div>
+    <div class="card"><label>E-mail</label><input id="l-mail" type="email" autocomplete="email">
+    <label>Senha (mínimo 6 caracteres)</label><input id="l-pass" type="password" autocomplete="current-password">
+    <div class="row" style="margin-top:12px"><button class="btn" onclick="doLogin(false)">Entrar</button><button class="btn ghost" onclick="doLogin(true)">Criar conta</button></div>
+    <div class="warn" id="l-msg" style="margin-top:8px"></div>
+    <div style="margin-top:8px"><button class="btn ghost sm" onclick="doReset()">Esqueci a senha</button></div></div>
+  </div>
+</div>
+<div class="status" id="status">Carregando…</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* >>> COLE AQUI a configuração do seu app Firebase (veja o passo a passo) <<< */
+var FB={apiKey:'COLE_AQUI',authDomain:'',projectId:'',appId:''};
+var S={ings:[],recs:[]},view='recs',draft=null,ingEdit=null,q='',shareIds=null;
+var U={g:{f:1,k:'p'},kg:{f:1000,k:'p'},ml:{f:1,k:'v'},l:{f:1000,k:'v'},un:{f:1,k:'u'}};
+var UL={g:'g',kg:'kg',ml:'ml',l:'litro(s)',un:'unid.'};
+var dbDoc=null,saveT=null;
+function $(i){return document.getElementById(i)}
+function uid(){return Math.random().toString(36).slice(2,9)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function num(v){var n=parseFloat(String(v).replace(/\./g,function(m,o,s){return s.indexOf(',')>-1?'':'.'}).replace(',','.'));return isFinite(n)?n:0}
+function brl(n){return n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
+function fmt(n){return String(n).replace('.',',')}
+function ing(id){return S.ings.find(function(i){return i.id===id})}
+function unitCost(i){var b=num(i.qty)*U[i.unit].f;return b>0?num(i.price)/b:0}
+function lineCost(it){var i=ing(it.ing);if(!i||U[it.unit].k!==U[i.unit].k)return null;return num(it.qty)*U[it.unit].f*unitCost(i)}
+function recCost(r){var t=0,bad=false;r.items.forEach(function(it){var c=lineCost(it);if(c===null){if(it.ing)bad=true}else t+=c});return{t:t,bad:bad}}
+function perBase(i){var k=U[i.unit].k,c=unitCost(i);return k==='p'?brl(c*1000)+' / kg':k==='v'?brl(c*1000)+' / litro':brl(c)+' / unid.'}
+
+/* ---------- storage ---------- */
+function setStatus(t){$('status').textContent=t}
+function lsGet(){try{var v=localStorage.getItem('ro-book');return v?JSON.parse(v):null}catch(e){return null}}
+function lsSet(){try{localStorage.setItem('ro-book',JSON.stringify(S))}catch(e){}}
+function save(){
+  lsSet();setStatus('Salvando…');clearTimeout(saveT);
+  saveT=setTimeout(function(){
+    if(!dbDoc){setStatus('Salvo neste aparelho');return}
+    dbDoc.set({ings:S.ings,recs:S.recs}).then(function(){setStatus('Salvo ✓')},function(){setStatus('Erro ao salvar na nuvem')});
+  },600);
+}
+var auth=null,fs=null;
+function fbReady(){return window.firebase&&FB.apiKey&&FB.apiKey!=='COLE_AQUI'}
+function getDb(){
+  return new Promise(function(res){
+    if(!fbReady()){res(null);return}
+    firebase.initializeApp(FB);auth=firebase.auth();fs=firebase.firestore();
+    auth.onAuthStateChanged(function(u){
+      if(!u){$('login').style.display='block';$('logout').style.display='none';setStatus('Faça login');return}
+      $('login').style.display='none';$('logout').style.display='inline-block';
+      res({doc:function(){return fs.doc('users/'+u.uid+'/book/main')}});
+    });
+  });
+}
+var LERR={'auth/invalid-credential':'E-mail ou senha incorretos.','auth/wrong-password':'E-mail ou senha incorretos.','auth/user-not-found':'E-mail ou senha incorretos.','auth/email-already-in-use':'Esse e-mail já tem conta. Use “Entrar”.','auth/weak-password':'A senha precisa ter pelo menos 6 caracteres.','auth/invalid-email':'E-mail inválido.','auth/network-request-failed':'Sem conexão com a internet.','auth/too-many-requests':'Muitas tentativas. Aguarde um pouco.'};
+function doLogin(create){
+  var m=$('l-mail').value.trim(),p=$('l-pass').value;$('l-msg').textContent='';
+  if(!m||!p){$('l-msg').textContent='Preencha e-mail e senha.';return}
+  var f=create?auth.createUserWithEmailAndPassword(m,p):auth.signInWithEmailAndPassword(m,p);
+  f.catch(function(e){$('l-msg').textContent=LERR[e.code]||'Não foi possível entrar ('+e.code+').'});
+}
+function doReset(){
+  var m=$('l-mail').value.trim();if(!m){$('l-msg').textContent='Digite seu e-mail acima primeiro.';return}
+  auth.sendPasswordResetEmail(m).then(function(){$('l-msg').textContent='Enviamos um link para redefinir a senha no seu e-mail.'},function(e){$('l-msg').textContent=LERR[e.code]||'Não foi possível enviar.'});
+}
+function doLogout(){try{localStorage.removeItem('ro-book')}catch(e){}auth.signOut().then(function(){location.reload()})}
+function load(){
+  var loc=fbReady()?null:lsGet();if(loc){S=loc}
+  render();
+  getDb().then(function(db){
+    if(!db){setStatus(fbReady()?'Pronto':'Modo local: banco não configurado');return}
+    dbDoc=db.doc();setStatus('Carregando…');
+    return dbDoc.get().then(function(s){
+      if(s.exists){var d=s.data();S={ings:d.ings||[],recs:d.recs||[]};lsSet()}
+      else{S={ings:[],recs:[]}}
+      if(view!=='edit')render();setStatus('Salvo ✓');
+    });
+  }).catch(function(){setStatus('Erro ao carregar. Verifique a internet e as regras do banco.')});
+}
+
+/* ---------- navigation ---------- */
+function go(v){view=v;draft=null;ingEdit=null;shareIds=null;render()}
+function render(){
+  $('t-recs').className='tab'+(view==='recs'||view==='edit'||view==='share'?' on':'');
+  $('t-ings').className='tab'+(view==='ings'?' on':'');
+  if(view==='recs')renderRecs();else if(view==='ings')renderIngs();else if(view==='share')renderShare();else renderEdit();
+}
+
+/* ---------- ingredients ---------- */
+function renderIngs(){
+  var e=ingEdit?S.ings.find(function(i){return i.id===ingEdit}):null;
+  var h='<div class="card"><b>'+(e?'Editar insumo':'Novo insumo')+'</b>'+
+  '<label>Nome (ex.: Leite condensado)</label><input id="i-name" value="'+esc(e?e.name:'')+'">'+
+  '<div class="row"><div class="grow"><label>Quantidade comprada</label><input id="i-qty" inputmode="decimal" value="'+esc(e?fmt(e.qty):'')+'" placeholder="ex.: 5"></div>'+
+  '<div class="grow"><label>Unidade</label><select id="i-unit">'+Object.keys(U).map(function(u){return'<option value="'+u+'"'+(e&&e.unit===u?' selected':'')+'>'+UL[u]+'</option>'}).join('')+'</select></div>'+
+  '<div class="grow"><label>Preço pago (R$)</label><input id="i-price" inputmode="decimal" value="'+esc(e?fmt(e.price):'')+'" placeholder="ex.: 32,90"></div></div>'+
+  '<div class="row" style="margin-top:12px"><button class="btn" onclick="saveIng()">'+(e?'Salvar alterações':'Adicionar insumo')+'</button>'+(e?'<button class="btn ghost" onclick="ingEdit=null;render()">Cancelar</button>':'')+'</div></div>';
+  if(!S.ings.length)h+='<div class="empty">Cadastre aqui tudo o que você compra: farinha, açúcar, chocolate, embalagens…<br>Depois é só usar nas receitas.</div>';
+  S.ings.slice().sort(function(a,b){return a.name.localeCompare(b.name,'pt-BR')}).forEach(function(i){
+    h+='<div class="card"><div class="row"><div class="grow"><b>'+esc(i.name)+'</b><div class="mut">Comprou '+fmt(i.qty)+' '+UL[i.unit]+' por '+brl(num(i.price))+'</div>'+(num(i.price)<=0?'<div class="warn">⚠ Falta informar o preço pago</div>':'')+'<div class="price">'+perBase(i)+'</div></div>'+
+    '<button class="btn ghost sm" onclick="editIng(\''+i.id+'\')">Editar</button>'+
+    '<button class="btn del sm" onclick="delIng(this,\''+i.id+'\')">Excluir</button></div></div>';
+  });
+  $('app').innerHTML=h;
+}
+function editIng(id){ingEdit=id;render();window.scrollTo(0,0)}
+function saveIng(){
+  var n=$('i-name').value.trim(),qty=num($('i-qty').value),pr=num($('i-price').value);
+  if(!n||qty<=0){setStatus('Preencha nome e quantidade');return}
+  var o={name:n,qty:qty,unit:$('i-unit').value,price:pr};
+  if(ingEdit){Object.assign(ing(ingEdit),o)}else{o.id=uid();S.ings.push(o)}
+  ingEdit=null;save();render();
+}
+function armed(b,fn){
+  if(b.dataset.a){fn();return}
+  b.dataset.a=1;b.classList.add('armed');b.textContent='Confirmar?';
+  setTimeout(function(){if(b.isConnected){delete b.dataset.a;b.classList.remove('armed');b.textContent='Excluir'}},3500);
+}
+function delIng(b,id){armed(b,function(){
+  S.ings=S.ings.filter(function(i){return i.id!==id});
+  S.recs.forEach(function(r){r.items.forEach(function(it){if(it.ing===id)it.ing=''})});
+  save();render();
+})}
+
+/* ---------- recipes list ---------- */
+function renderRecs(){
+  var h='<div class="row" style="margin-bottom:10px"><input class="grow" id="q" placeholder="🔍 Buscar receita…" value="'+esc(q)+'" oninput="q=this.value;listOnly()"><button class="btn" onclick="newRec()">+ Nova</button></div><button class="btn ghost sm" style="margin-bottom:10px" onclick="openShare(null)">⇅ Exportar / Importar receitas</button><div id="list"></div>';
+  $('app').innerHTML=h;listOnly();
+}
+function listOnly(){
+  var t=q.trim().toLowerCase(),rs=S.recs.filter(function(r){return !t||r.name.toLowerCase().indexOf(t)>-1});
+  var h='';
+  if(!S.recs.length)h='<div class="empty">Nenhuma receita ainda.<br>Primeiro cadastre os <b>Insumos</b>, depois toque em <b>+ Nova</b>.</div>';
+  else if(!rs.length)h='<div class="empty">Nada encontrado.</div>';
+  rs.sort(function(a,b){return a.name.localeCompare(b.name,'pt-BR')}).forEach(function(r){
+    var c=recCost(r),y=num(r.yield)||1;
+    h+='<div class="card" onclick="openRec(\''+r.id+'\')" style="cursor:pointer"><div class="row"><div class="grow"><b>'+esc(r.name)+'</b><div class="mut">Rende '+fmt(y)+' '+esc(r.yieldLabel||'porções')+' · '+r.items.length+' itens</div></div>'+
+    '<div style="text-align:right"><div class="price">'+brl(c.t)+'</div><div class="mut">'+brl(c.t/y)+' cada</div></div></div></div>';
+  });
+  $('list').innerHTML=h;
+}
+function newRec(){draft={id:uid(),name:'',yield:1,yieldLabel:'porções',margin:100,notes:'',items:[{ing:'',qty:'',unit:'g'}],isNew:true};view='edit';render();window.scrollTo(0,0)}
+function openRec(id){draft=JSON.parse(JSON.stringify(S.recs.find(function(r){return r.id===id})));view='edit';render();window.scrollTo(0,0)}
+
+/* ---------- recipe edit ---------- */
+function unitOpts(it){
+  var i=ing(it.ing),k=i?U[i.unit].k:null;
+  return Object.keys(U).filter(function(u){return !k||U[u].k===k}).map(function(u){return'<option value="'+u+'"'+(it.unit===u?' selected':'')+'>'+u+'</option>'}).join('');
+}
+function renderEdit(){
+  var d=draft;
+  var h='<div class="card"><label>Nome da receita</label><input id="r-name" value="'+esc(d.name)+'" placeholder="ex.: Brigadeiro gourmet" oninput="draft.name=this.value">'+
+  '<div class="row"><div class="grow"><label>Rendimento</label><input inputmode="decimal" value="'+esc(fmt(d.yield))+'" oninput="draft.yield=num(this.value);totals()"></div>'+
+  '<div class="grow"><label>Unidade (porções, fatias, doces…)</label><input value="'+esc(d.yieldLabel)+'" oninput="draft.yieldLabel=this.value;totals()"></div></div></div>';
+  h+='<div class="card"><b>Ingredientes</b><div style="margin-top:8px">';
+  d.items.forEach(function(it,ix){
+    h+='<div class="item"><select onchange="setIng('+ix+',this.value)"><option value="">Escolha o insumo…</option>'+
+    S.ings.slice().sort(function(a,b){return a.name.localeCompare(b.name,'pt-BR')}).map(function(i){return'<option value="'+i.id+'"'+(it.ing===i.id?' selected':'')+'>'+esc(i.name)+'</option>'}).join('')+'</select>'+
+    '<input inputmode="decimal" placeholder="Qtd" value="'+esc(it.qty)+'" oninput="draft.items['+ix+'].qty=this.value;totals()">'+
+    '<select onchange="draft.items['+ix+'].unit=this.value;totals()">'+unitOpts(it)+'</select>'+
+    '<button class="btn del sm" onclick="rmItem('+ix+')">✕</button><div class="lc" id="lc'+ix+'"></div></div>';
+  });
+  h+='</div><button class="btn ghost sm" onclick="addItem()">+ Ingrediente</button>';
+  if(!S.ings.length)h+='<div class="warn" style="margin-top:8px">Cadastre os insumos na aba “Insumos” para poder escolher aqui.</div>';
+  h+='<div class="tot"><div><span>Custo total</span><b id="c-tot"></b></div><div><span id="c-pl"></span><b id="c-per"></b></div>'+
+  '<div><span>Margem de lucro (%)</span><input style="width:90px;text-align:right" inputmode="decimal" value="'+esc(fmt(d.margin))+'" oninput="draft.margin=num(this.value);totals()"></div>'+
+  '<div class="big"><span>Preço sugerido (cada)</span><span id="c-sug"></span></div><div class="mut" id="c-lucro"></div><div class="warn" id="c-warn"></div></div></div>';
+  h+='<div class="card"><label>Modo de preparo / observações</label><textarea oninput="draft.notes=this.value">'+esc(d.notes)+'</textarea></div>';
+  h+='<div class="row"><button class="btn" onclick="saveRec()">Salvar receita</button><button class="btn ghost" onclick="go(\'recs\')">Voltar</button>'+
+  (d.isNew?'':'<button class="btn ghost" onclick="openShare([draft.id])">⇅ Exportar</button><button class="btn del" style="margin-left:auto" onclick="delRec(this)">Excluir</button>')+'</div>';
+  $('app').innerHTML=h;totals();
+}
+function totals(){
+  var d=draft,y=d.yield>0?d.yield:1,bad=false;
+  d.items.forEach(function(it,ix){
+    var el=$('lc'+ix);if(!el)return;var c=lineCost(it),i=ing(it.ing);
+    if(!it.ing){el.textContent=''}
+    else if(c===null){el.textContent='⚠ unidade incompatível com o insumo (comprado em '+UL[i.unit]+')';bad=true}
+    else el.textContent='Custo deste item: '+brl(c);
+  });
+  var t=recCost(d).t,per=t/y,sug=per*(1+num(d.margin)/100);
+  $('c-tot').textContent=brl(t);
+  $('c-pl').textContent='Custo por '+(d.yieldLabel||'porção').toLowerCase();
+  $('c-per').textContent=brl(per);
+  $('c-sug').textContent=brl(sug);
+  $('c-lucro').textContent='Lucro por unidade: '+brl(sug-per)+' · total da receita: '+brl((sug-per)*y);
+  $('c-warn').textContent=bad?'Corrija as unidades marcadas com ⚠ para o cálculo ficar certo.':'';
+}
+function setIng(ix,id){
+  var it=draft.items[ix];it.ing=id;var i=ing(id);
+  if(i&&U[it.unit].k!==U[i.unit].k)it.unit=U[i.unit].k==='p'?'g':U[i.unit].k==='v'?'ml':'un';
+  renderEdit();
+}
+function addItem(){draft.items.push({ing:'',qty:'',unit:'g'});renderEdit()}
+function rmItem(ix){draft.items.splice(ix,1);if(!draft.items.length)draft.items.push({ing:'',qty:'',unit:'g'});renderEdit()}
+function saveRec(){
+  if(!draft.name.trim()){setStatus('Dê um nome à receita');$('r-name').focus();return}
+  var r=JSON.parse(JSON.stringify(draft));delete r.isNew;
+  r.items=r.items.filter(function(it){return it.ing||num(it.qty)>0});
+  var ix=S.recs.findIndex(function(x){return x.id===r.id});
+  if(ix>-1)S.recs[ix]=r;else S.recs.push(r);
+  save();go('recs');
+}
+function delRec(b){armed(b,function(){S.recs=S.recs.filter(function(r){return r.id!==draft.id});save();go('recs')})}
+
+/* ---------- export / import ---------- */
+function openShare(ids){shareIds=ids;view='share';draft=null;render();window.scrollTo(0,0)}
+function buildExport(){
+  var rs=S.recs.filter(function(r){return !shareIds||shareIds.indexOf(r.id)>-1});
+  return {app:'ro-confeitaria',v:1,recipes:rs.map(function(r){return{name:r.name,yield:r.yield,yieldLabel:r.yieldLabel,margin:r.margin,notes:r.notes,
+    items:r.items.map(function(it){var i=ing(it.ing);return{name:i?i.name:'',qty:it.qty,unit:it.unit}}).filter(function(x){return x.name})}})};
+}
+function renderShare(){
+  var ex=buildExport(),n=ex.recipes.length;
+  var h='<div class="card"><b>Exportar</b><div class="mut" style="margin:4px 0 8px">'+(shareIds?'Receita selecionada':'Todas as receitas')+' · '+n+' receita(s). Os preços de compra <b>não</b> vão junto, só ingredientes e quantidades.</div>'+
+  '<textarea id="sh-out" readonly style="min-height:110px;font:12px monospace">'+esc(n?JSON.stringify(ex):'')+'</textarea>'+
+  '<div class="row" style="margin-top:8px"><button class="btn sm" onclick="copyOut()" '+(n?'':'disabled')+'>Copiar código</button><button class="btn ghost sm" onclick="dlOut()" '+(n?'':'disabled')+'>Baixar arquivo</button></div><div class="mut" id="sh-ex"></div></div>'+
+  '<div class="card"><b>Importar</b><div class="mut" style="margin:4px 0 8px">Cole o código que alguém enviou ou escolha o arquivo.</div>'+
+  '<input type="file" id="sh-file" accept=".json,.txt,application/json,text/plain" onchange="readFile(this)">'+
+  '<textarea id="sh-in" placeholder="Cole aqui o código da receita…" style="margin-top:8px"></textarea>'+
+  '<div class="row" style="margin-top:8px"><button class="btn sm" onclick="doImport()">Importar</button></div><div id="sh-msg" style="margin-top:8px"></div></div>'+
+  '<button class="btn ghost" onclick="go(\'recs\')">Voltar</button>';
+  $('app').innerHTML=h;
+}
+function copyOut(){
+  var t=$('sh-out'),txt=t.value,ok=function(){$('sh-ex').textContent='Código copiado ✓'},fail=function(){t.select();try{document.execCommand('copy');ok()}catch(e){$('sh-ex').textContent='Selecione o texto acima e copie.'}};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(ok,fail);else fail();
+}
+function dlOut(){
+  var txt=$('sh-out').value,name=shareIds&&S.recs.length?'receita-'+(buildExport().recipes[0]||{name:'ro'}).name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''):'receitas-ro-confeitaria';
+  (window.claude&&claude.use?claude.use('downloads'):Promise.resolve(null)).then(function(d){
+    if(d)return d.save({filename:name+'.json',data:txt}).then(function(){$('sh-ex').textContent='Arquivo salvo ✓'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=name+'.json';document.body.appendChild(a);a.click();a.remove();
+  }).catch(function(){$('sh-ex').textContent='Não foi possível baixar. Use “Copiar código”.'});
+}
+function readFile(inp){
+  var f=inp.files&&inp.files[0];if(!f)return;
+  var r=new FileReader();r.onload=function(){$('sh-in').value=String(r.result||'')};r.readAsText(f);
+}
+function doImport(){
+  var msg=$('sh-msg'),raw=$('sh-in').value.trim(),data;
+  if(!raw){msg.innerHTML='<span class="warn">Cole o código ou escolha um arquivo primeiro.</span>';return}
+  try{data=JSON.parse(raw)}catch(e){msg.innerHTML='<span class="warn">Esse código não parece válido. Confira se foi copiado inteiro.</span>';return}
+  if(!data||data.app!=='ro-confeitaria'||!Array.isArray(data.recipes)){msg.innerHTML='<span class="warn">Esse conteúdo não é uma receita deste caderno.</span>';return}
+  var units=Object.keys(U),newIngs=[],added=0;
+  data.recipes.forEach(function(r){
+    if(!r||typeof r.name!=='string'||!r.name.trim())return;
+    var name=r.name.trim().slice(0,120);
+    while(S.recs.some(function(x){return x.name.toLowerCase()===name.toLowerCase()}))name+=' (importada)';
+    var items=[];
+    (Array.isArray(r.items)?r.items:[]).forEach(function(it){
+      if(!it||typeof it.name!=='string'||!it.name.trim())return;
+      var u=units.indexOf(it.unit)>-1?it.unit:'g',nm=it.name.trim().slice(0,120);
+      var found=S.ings.find(function(i){return i.name.toLowerCase()===nm.toLowerCase()});
+      if(!found){found={id:uid(),name:nm,qty:1,unit:u,price:0};S.ings.push(found);newIngs.push(nm)}
+      var uu=U[u].k===U[found.unit].k?u:found.unit;
+      items.push({ing:found.id,qty:String(it.qty==null?'':it.qty).slice(0,20),unit:uu});
+    });
+    if(!items.length)items.push({ing:'',qty:'',unit:'g'});
+    S.recs.push({id:uid(),name:name,yield:num(r.yield)||1,yieldLabel:String(r.yieldLabel||'porções').slice(0,30),margin:isFinite(+r.margin)?+r.margin:100,notes:String(r.notes||'').slice(0,5000),items:items});
+    added++;
+  });
+  if(!added){msg.innerHTML='<span class="warn">Nenhuma receita encontrada no código.</span>';return}
+  save();
+  var h='<b style="color:var(--ok)">'+added+' receita(s) importada(s) ✓</b>';
+  if(newIngs.length)h+='<div class="warn" style="margin-top:6px">Novos insumos criados sem preço: '+esc(newIngs.join(', '))+'. Preencha o preço na aba Insumos para o custo ficar certo.</div>';
+  h+='<div class="row" style="margin-top:8px"><button class="btn sm" onclick="go(\'recs\')">Ver receitas</button>'+(newIngs.length?'<button class="btn ghost sm" onclick="go(\'ings\')">Ajustar preços</button>':'')+'</div>';
+  msg.innerHTML=h;$('sh-in').value='';
+}
+
+load();
+</script>
+</body>
+</html>
